@@ -5,8 +5,8 @@
 			"alternate": "LB"
 		},
 		"offense": {
-			"favorite": "RW",
-			"alternate": "RM"
+			"favorite": "RM",
+			"alternate": "LM"
 		}
 	},
 	"Prasid": {
@@ -15,7 +15,7 @@
 			"alternate": "LB"
 		},
 		"offense": {
-			"favorite": "LM",
+			"favorite": "ST",
 			"alternate": "RM"
 		}
 	},
@@ -46,7 +46,7 @@
 		},
 		"offense": {
 			"favorite": "RW",
-			"alternate": "RM"
+			"alternate": "LW"
 		}
 	},
 	"Daniel": {
@@ -55,7 +55,7 @@
 			"alternate": "RB"
 		},
 		"offense": {
-			"favorite": "ST",
+			"favorite": "LM",
 			"alternate": "RM"
 		}
 	},
@@ -75,8 +75,8 @@
 			"alternate": "LB"
 		},
 		"offense": {
-			"favorite": "ST",
-			"alternate": "RW"
+			"favorite": "LM",
+			"alternate": "RM"
 		}
 	},
 	"Charles": {
@@ -95,8 +95,8 @@
 			"alternate": "CB"
 		},
 		"offense": {
-			"favorite": "LW",
-			"alternate": "RW"
+			"favorite": "RM",
+			"alternate": "LM"
 		}
 	},
 	"Cal": {
@@ -135,8 +135,8 @@
 			"alternate": "RB"
 		},
 		"offense": {
-			"favorite": "LM",
-			"alternate": "RM"
+			"favorite": "RW",
+			"alternate": "LW"
 		}
 	},
 	"Cobo": {
@@ -145,7 +145,7 @@
 			"alternate": "RB"
 		},
 		"offense": {
-			"favorite": "ST",
+			"favorite": "LM",
 			"alternate": "RM"
 		}
 	}
