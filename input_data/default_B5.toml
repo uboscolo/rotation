@@ -3,7 +3,12 @@
 # players         - every field player available for the game
 # goalkeeper      - the player who starts the game in goal (not listed in players)
 # goalkeeper_subs - players who will sub in as goalkeeper during the game,
-#                   in the order they take over
+#                   in the order they take over. Each entry covers one
+#                   goalkeeper block (2 periods by default); repeat a name
+#                   to keep that player in goal for consecutive blocks,
+#                   e.g. ["Charles", "Charles", "Isaac"]. The starting
+#                   goalkeeper may be repeated here too. If the list runs
+#                   out, the last goalkeeper stays in goal.
 
 players = [
     "William",
@@ -25,6 +30,7 @@ players = [
 goalkeeper = "Anderson"
 
 goalkeeper_subs = [
+    "Anderson",
     "Charles",
     "Isaac",
 ]

@@ -4,7 +4,7 @@
 # preference. Position codes match the Position enum (position.py).
 
 [Piero]
-favorites = ["RM", "RB", "RW"]
+favorites = ["RM", "LM", "RW"]
 
 [Prasid]
 favorites = ["CB", "ST", "RB"]

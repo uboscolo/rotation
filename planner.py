@@ -3,7 +3,7 @@
 from collections import Counter
 
 from game import Game
-from lineup import DEFAULT_REPEAT_PENALTY, optimize_positions
+from lineup import DEFAULT_CHANGE_PENALTY, DEFAULT_REPEAT_PENALTY, optimize_positions
 from player import Player
 from position import Position
 from team import Team
@@ -16,8 +16,9 @@ class Planner:
     The goalkeeper schedule is fixed up front: the starting goalkeeper
     stays in goal for ``goalkeeper_swap_interval`` periods, then each name
     in ``goalkeeper_subs`` takes over in turn for the same number of
-    periods. When the subs run out, the last goalkeeper stays in goal for
-    the rest of the game.
+    periods. A name repeated in consecutive entries keeps that player in
+    goal for several blocks. When the subs run out, the last goalkeeper
+    stays in goal for the rest of the game.
 
     Field slots are filled each period in this order of priority:
 
@@ -30,8 +31,10 @@ class Planner:
     3. roster order.
 
     After each change positions are re-optimized against the players'
-    favorites, with a small penalty for repeating a position already
-    played this game so players see more than one spot.
+    favorites. Players who stay on from the previous period keep their
+    position unless moving clearly improves the fit, and a small penalty
+    for repeating a position from an earlier stint means players see more
+    than one spot over the game.
     """
 
     DEFAULT_GOALKEEPER_SWAP_INTERVAL = 2
@@ -44,6 +47,7 @@ class Planner:
         favorites: dict[str, list[Position]],
         goalkeeper_swap_interval: int = DEFAULT_GOALKEEPER_SWAP_INTERVAL,
         repeat_penalty: int = DEFAULT_REPEAT_PENALTY,
+        change_penalty: int = DEFAULT_CHANGE_PENALTY,
     ):
         """
         Initializes a new Planner object.
@@ -52,7 +56,7 @@ class Planner:
             team (Team): The team, already filled and with positions assigned.
             game (Game): The game whose periods will be planned.
             goalkeeper_subs (list[str]): Names of the players who take over
-                in goal, in order.
+                in goal, one per block, in order. Repeats are allowed.
             favorites (dict[str, list[Position]]): Each player's favorite
                 positions, in order of preference.
             goalkeeper_swap_interval (int, optional): Number of periods a
@@ -61,6 +65,11 @@ class Planner:
                 has already spent at a position, so players rotate through
                 their favorites instead of always taking the same one.
                 0 disables it. Defaults to 1.
+            change_penalty (int, optional): Extra cost for moving a player
+                who stays on the field to a different position than last
+                period, so positions are kept across consecutive periods
+                unless a move clearly improves the fit. 0 disables it.
+                Defaults to 2.
 
         Raises:
             ValueError: If a goalkeeper sub is not on the team, or the swap
@@ -82,7 +91,9 @@ class Planner:
         self.__favorites: dict[str, list[Position]] = favorites
         self.__swap_interval: int = goalkeeper_swap_interval
         self.__repeat_penalty: int = repeat_penalty
+        self.__change_penalty: int = change_penalty
         self.__history: dict[str, Counter] = {}
+        self.__previous: dict[str, Position] = {}
         self.__players: list[Player] = team.active_players + team.bench
         keepers = [team.goalkeeper] + [players_by_name[name] for name in goalkeeper_subs]
         self.__goalkeepers: list[Player] = [
@@ -114,7 +125,12 @@ class Planner:
             self.__set_goalkeeper(self.__goalkeepers[index])
             self.__select_field_players(index)
             optimize_positions(
-                self.__team, self.__favorites, self.__history, self.__repeat_penalty
+                self.__team,
+                self.__favorites,
+                self.__history,
+                self.__repeat_penalty,
+                self.__previous,
+                self.__change_penalty,
             )
             period.lineup = {
                 player.name: player.position for player in self.__team.active_players
@@ -123,7 +139,14 @@ class Planner:
             for player in self.__team.active_players:
                 self.__played[player] += 1
                 self.__last_played[player] = period.number
-                self.__history.setdefault(player.name, Counter())[player.position] += 1
+                # Count a position once per stint: staying put is not a repeat.
+                if self.__previous.get(player.name) is not player.position:
+                    self.__history.setdefault(player.name, Counter())[player.position] += 1
+            self.__previous = {
+                player.name: player.position
+                for player in self.__team.active_players
+                if player.position is not Position.GK
+            }
 
     def __set_goalkeeper(self, keeper: Player) -> None:
         """Puts the given player in goal; the current goalkeeper takes their place."""

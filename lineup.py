@@ -79,6 +79,7 @@ def snapshot_cost(
 
 
 DEFAULT_REPEAT_PENALTY = 1
+DEFAULT_CHANGE_PENALTY = 2
 
 
 def optimize_positions(
@@ -86,18 +87,26 @@ def optimize_positions(
     favorites: dict[str, list[Position]],
     history: dict[str, Counter] | None = None,
     repeat_penalty: int = DEFAULT_REPEAT_PENALTY,
+    previous: dict[str, Position] | None = None,
+    change_penalty: int = DEFAULT_CHANGE_PENALTY,
 ) -> int:
     """
     Reassigns active field players to formation slots to minimize the total
     cost, and returns how much the cost improved.
 
-    The cost of a player at a slot is their preference cost for it plus
-    ``repeat_penalty`` for every period they have already played that slot
-    this game (per ``history``, a Counter of positions by player name). The
-    penalty makes a fresh second choice compete with a repeated first
-    choice, so players move around over a game instead of always landing
-    on the same spot. Pass no history (or a penalty of 0) for pure
-    preference optimization.
+    The cost of a player at a slot is their preference cost for it, plus:
+
+    - ``repeat_penalty`` for every earlier stint they have already spent at
+      that slot this game (per ``history``, a Counter of positions by player
+      name), so players move around between stints instead of always
+      landing on the same spot;
+    - ``change_penalty`` if the player was on the field last period at a
+      different position (per ``previous``, last period's positions by
+      player name), so players who stay on keep their spot unless moving
+      buys a clearly better fit.
+
+    Pass no history/previous (or zero penalties) for pure preference
+    optimization.
 
     Searches every player/slot assignment with a memoized depth-first
     search over the set of slots already taken, so the result is optimal.
@@ -106,14 +115,19 @@ def optimize_positions(
     optimal, nothing changes.
     """
     history = history or {}
+    previous = previous or {}
     players = [
         player for player in team.active_players if player.position is not Position.GK
     ]
     slots = team.formation.positions
 
     def cost(player: Player, slot: Position) -> int:
-        repeats = history.get(player.name, Counter())[slot]
-        return position_cost(player, slot, favorites) + repeat_penalty * repeats
+        total = position_cost(player, slot, favorites)
+        total += repeat_penalty * history.get(player.name, Counter())[slot]
+        last = previous.get(player.name)
+        if last is not None and last is not slot:
+            total += change_penalty
+        return total
 
     costs = [[cost(player, slot) for slot in slots] for player in players]
     num_players = len(players)

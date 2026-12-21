@@ -23,7 +23,13 @@ from pathlib import Path
 
 from formation import FORMATIONS, Formation
 from game import Game
-from lineup import DEFAULT_REPEAT_PENALTY, assign_positions, optimize_positions, snapshot_cost
+from lineup import (
+    DEFAULT_CHANGE_PENALTY,
+    DEFAULT_REPEAT_PENALTY,
+    assign_positions,
+    optimize_positions,
+    snapshot_cost,
+)
 from planner import Planner
 from player import Player
 from position import Position
@@ -43,9 +49,14 @@ def load_roster(path: str) -> Roster:
     """
     Loads the game-day roster.
 
+    ``goalkeeper_subs`` holds one name per goalkeeper block after the
+    starter's; repeating a name keeps that player in goal for several
+    consecutive blocks, and the starting goalkeeper may appear too.
+
     Raises:
         ValueError: If the goalkeeper is also listed as a field player, or
-            a goalkeeper sub is not in the players list.
+            a goalkeeper sub is neither in the players list nor the
+            starting goalkeeper.
     """
     with open(path, "rb") as handle:
         data = tomllib.load(handle)
@@ -58,7 +69,11 @@ def load_roster(path: str) -> Roster:
         raise ValueError(
             f"Goalkeeper {roster.goalkeeper} must not be listed in players."
         )
-    missing_subs = [sub for sub in roster.goalkeeper_subs if sub not in roster.players]
+    missing_subs = [
+        sub
+        for sub in roster.goalkeeper_subs
+        if sub not in roster.players and sub != roster.goalkeeper
+    ]
     if missing_subs:
         raise ValueError(f"Goalkeeper subs not in players: {missing_subs}")
     return roster
@@ -229,6 +244,16 @@ def main() -> int:
             f"preference fit (default: {DEFAULT_REPEAT_PENALTY})."
         ),
     )
+    parser.add_argument(
+        "--change_penalty",
+        type=int,
+        default=DEFAULT_CHANGE_PENALTY,
+        help=(
+            "Extra cost for moving a player who stays on the field to a "
+            "different position than last period; higher values keep positions "
+            f"steadier, 0 ignores continuity (default: {DEFAULT_CHANGE_PENALTY})."
+        ),
+    )
     args = parser.parse_args()
 
     name = args.name or Path(args.players_db).stem
@@ -241,6 +266,7 @@ def main() -> int:
         Planner(
             team, game, roster.goalkeeper_subs, favorites,
             repeat_penalty=args.repeat_penalty,
+            change_penalty=args.change_penalty,
         ).plan()
     except (OSError, KeyError, ValueError, tomllib.TOMLDecodeError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
