@@ -1,14 +1,18 @@
 """Builds a team from a roster and a player database.
 
 Usage:
-    python main.py input_data/default.toml database/B5_dynamo.toml 9
+    python main.py --players_file input_data/default_B5.toml \
+                   --players_db database/B5_dynamo.toml \
+                   --num_active_players 9
 
 The goalkeeper is added first and starts in goal. The first N players from
 the roster (goalkeeper included) become active, the rest go to the bench.
 The formation matching N is picked automatically and active field players
-are assigned positions according to their favorites: everyone's first
-choice is honored where possible, then second choices, and so on. Players
-left without a favorite slot fill whatever is still open.
+are assigned positions according to their favorites: a greedy pass honors
+first choices where possible, then second choices, and so on; an optimizer
+then searches all assignments and keeps the one with the lowest total
+preference cost (first choice = 0, second = 1, ..., non-favorite = big
+penalty).
 """
 
 import argparse
@@ -18,6 +22,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from formation import FORMATIONS, Formation
+from game import Game
+from lineup import DEFAULT_REPEAT_PENALTY, assign_positions, optimize_positions, snapshot_cost
+from planner import Planner
 from player import Player
 from position import Position
 from team import Team
@@ -114,85 +121,132 @@ def build_team(
     team.set_goalkeeper(goalkeeper)
 
     assign_positions(team, favorites)
+    optimize_positions(team, favorites)
     return team
 
 
-def assign_positions(team: Team, favorites: dict[str, list[Position]]) -> None:
+def print_game(
+    team: Team, game: Game, player_names: list[str], favorites: dict[str, list[Position]]
+) -> None:
     """
-    Assigns a formation slot to each active field player.
-
-    Walks preference ranks in order: every player gets their first choice
-    if it is free, then unassigned players get their second choice, etc.
-    Players with no free favorite take the remaining open slots.
+    Prints the game plan: one table per half with a row per player and a
+    column per period, a preference-cost row, and a playing-time summary.
     """
-    open_slots: list[Position] = team.formation.positions
-    unassigned: list[Player] = [
-        player for player in team.active_players if player.position is None
-    ]
-    max_rank = max((len(favorites[player.name]) for player in unassigned), default=0)
-
-    for rank in range(max_rank):
-        for player in list(unassigned):
-            player_favorites = favorites[player.name]
-            if rank >= len(player_favorites):
-                continue
-            wanted = player_favorites[rank]
-            if wanted in open_slots:
-                player.position = wanted
-                open_slots.remove(wanted)
-                unassigned.remove(player)
-
-    for player in unassigned:
-        player.position = open_slots.pop(0)
-
-
-def preference_rank(player: Player, favorites: dict[str, list[Position]]) -> str:
-    """Describes how well a player's assigned position matches their favorites."""
-    player_favorites = favorites.get(player.name, [])
-    if player.position in player_favorites:
-        return f"choice #{player_favorites.index(player.position) + 1}"
-    return "not a favorite"
-
-
-def print_team(team: Team, favorites: dict[str, list[Position]]) -> None:
-    """Prints the active lineup and the bench."""
-    print(f"Team: {team.name}  ({team.num_active_players} active, formation {team.formation.name})")
+    print(
+        f"Team: {team.name}  ({team.num_active_players} active, "
+        f"formation {team.formation.name}, {game.num_periods} periods)"
+    )
+    name_width = max(len("Player"), *(len(name) for name in player_names))
+    played = {name: 0 for name in player_names}
+    for half in game.halves:
+        print()
+        print(f"Half {half.number}")
+        header = f"{'Player':<{name_width}}"
+        for period in half.periods:
+            header += f"  P{period.number:<3}"
+        print(header)
+        print("-" * len(header))
+        for name in player_names:
+            row = f"{name:<{name_width}}"
+            for period in half.periods:
+                position = period.lineup.get(name)
+                if position is None:
+                    row += f"  {'-':<4}"
+                else:
+                    row += f"  {position.value:<4}"
+                    played[name] += 1
+            print(row)
+        print("-" * len(header))
+        cost_row = f"{'Cost':<{name_width}}"
+        for period in half.periods:
+            cost_row += f"  {snapshot_cost(period.lineup, favorites):<4}"
+        print(cost_row)
     print()
-    print("Active:")
-    for player in team.active_players:
-        detail = "goalkeeper" if player.position is Position.GK else preference_rank(player, favorites)
-        print(f"  {player.position.value:<3} {player.name:<10} ({detail})")
+    print("Preference cost: 0 = every field player on their first choice.")
     print()
-    print("Bench:")
-    for player in team.bench:
-        print(f"      {player.name}")
-    if not team.bench:
-        print("      (empty)")
+    print("Periods played:")
+    for count in sorted(set(played.values())):
+        names = [name for name in player_names if played[name] == count]
+        print(f"  {count}: {', '.join(names)}")
+
+    streaks = {name: longest_bench_streak(game, name) for name in player_names}
+    longest = max(streaks.values(), default=0)
+    print(f"Longest bench streak: {longest} period(s)")
+    if longest > 1:
+        names = [name for name in player_names if streaks[name] == longest]
+        verb = "sits" if len(names) == 1 else "sit"
+        print(
+            f"WARNING: {', '.join(names)} {verb} out {longest} periods in a row. "
+            f"The squad is too big for {team.num_active_players} active players "
+            f"to keep every bench stint to one period."
+        )
+
+
+def longest_bench_streak(game: Game, name: str) -> int:
+    """The most consecutive periods the named player spends on the bench."""
+    longest = current = 0
+    for period in game.periods:
+        current = 0 if name in period.lineup else current + 1
+        longest = max(longest, current)
+    return longest
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build a team from a roster and a player database.")
-    parser.add_argument("roster", help="Game-day roster TOML (input_data/*.toml).")
-    parser.add_argument("db", help="Player database TOML (database/*.toml).")
+    parser = argparse.ArgumentParser(
+        description="Build a team from a roster and a player database and plan a game."
+    )
     parser.add_argument(
-        "num_active_players",
+        "--players_file",
+        required=True,
+        help="Game-day roster TOML (input_data/*.toml).",
+    )
+    parser.add_argument(
+        "--players_db",
+        required=True,
+        help="Player database TOML (database/*.toml).",
+    )
+    parser.add_argument(
+        "--num_active_players",
         type=int,
+        required=True,
         choices=Team.ALLOWED_ACTIVE_PLAYERS,
         help="Number of active players on the field.",
     )
     parser.add_argument("--name", help="Team name (default: database file name).")
+    parser.add_argument(
+        "--periods_per_half",
+        type=int,
+        default=Game.DEFAULT_PERIODS_PER_HALF,
+        help=f"Number of periods in each half (default: {Game.DEFAULT_PERIODS_PER_HALF}).",
+    )
+    parser.add_argument(
+        "--repeat_penalty",
+        type=int,
+        default=DEFAULT_REPEAT_PENALTY,
+        help=(
+            "Extra cost per period a player has already spent at a position; "
+            "higher values move players around more, 0 always gives the best "
+            f"preference fit (default: {DEFAULT_REPEAT_PENALTY})."
+        ),
+    )
     args = parser.parse_args()
 
-    name = args.name or Path(args.db).stem
+    name = args.name or Path(args.players_db).stem
     try:
-        roster = load_roster(args.roster)
-        favorites = load_favorites(args.db)
+        roster = load_roster(args.players_file)
+        favorites = load_favorites(args.players_db)
         team = build_team(name, roster, favorites, args.num_active_players)
+        player_names = [player.name for player in team.active_players + team.bench]
+        game = Game(args.periods_per_half)
+        Planner(
+            team, game, roster.goalkeeper_subs, favorites,
+            repeat_penalty=args.repeat_penalty,
+        ).plan()
     except (OSError, KeyError, ValueError, tomllib.TOMLDecodeError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 
-    print_team(team, favorites)
+    print_game(team, game, player_names, favorites)
     return 0
 
 

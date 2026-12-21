@@ -1,0 +1,27 @@
+# Game-day roster.
+#
+# players         - every field player available for the game
+# goalkeeper      - the player who starts the game in goal (not listed in players)
+# goalkeeper_subs - players who will sub in as goalkeeper during the game,
+#                   in the order they take over
+
+players = [
+    "Sophie",
+    "Maura",
+    "Julie",
+    "Stella",
+    "Scarlett",
+    "Sidney",
+    "Avni",
+    "Claire",
+    "Ada",
+    "Amal",
+]
+
+goalkeeper = "Selma"
+
+goalkeeper_subs = [
+    "Amal",
+    "Stella",
+    "Scarlett"
+]

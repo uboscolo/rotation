@@ -119,3 +119,30 @@ class Team:
             self.__active_players.append(player)
         else:
             self.__bench.append(player)
+
+    def substitute(self, player_out: Player, player_in: Player) -> None:
+        """
+        Swaps an active player with a bench player.
+
+        The incoming player takes over the outgoing player's position and
+        slot in the active list; the outgoing player takes the incoming
+        player's slot on the bench.
+
+        Args:
+            player_out (Player): The active player leaving the field.
+            player_in (Player): The bench player entering the field.
+
+        Raises:
+            ValueError: If player_out is not active or player_in is not
+                on the bench.
+        """
+        if player_out not in self.__active_players:
+            raise ValueError(f"{player_out.name} is not an active player.")
+        if player_in not in self.__bench:
+            raise ValueError(f"{player_in.name} is not on the bench.")
+        active_index = self.__active_players.index(player_out)
+        bench_index = self.__bench.index(player_in)
+        self.__active_players[active_index] = player_in
+        self.__bench[bench_index] = player_out
+        if player_out.position is not None:
+            player_in.position = player_out.position

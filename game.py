@@ -1,5 +1,7 @@
 """Game definition."""
 
+from position import Position
+
 
 class Period:
     """Represents a single period of play within a half."""
@@ -14,6 +16,8 @@ class Period:
         """
         self.__number: int = number
         self.__half_number: int = half_number
+        self.__lineup: dict[str, Position] = {}
+        self.__bench: list[str] = []
 
     @property
     def number(self) -> int:
@@ -24,6 +28,24 @@ class Period:
     def half_number(self) -> int:
         """The number of the half this period belongs to."""
         return self.__half_number
+
+    @property
+    def lineup(self) -> dict[str, Position]:
+        """The active players' positions during this period, by player name."""
+        return dict(self.__lineup)
+
+    @lineup.setter
+    def lineup(self, value: dict[str, Position]):
+        self.__lineup = dict(value)
+
+    @property
+    def bench(self) -> list[str]:
+        """The names of the players on the bench during this period."""
+        return list(self.__bench)
+
+    @bench.setter
+    def bench(self, value: list[str]):
+        self.__bench = list(value)
 
 
 class Half:

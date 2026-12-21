@@ -1,0 +1,37 @@
+# Player database.
+#
+# One table per player, with the player's favorite positions in order of
+# preference. Position codes match the Position enum (position.py).
+
+[Stella]
+favorites = ["RB", "RW"]
+
+[Julie]
+favorites = ["CB", "LW"]
+
+[Maura]
+favorites = ["ST", "RW"]
+
+[Ada]
+favorites = ["ST", "RB"]
+
+[Amal]
+favorites = ["LB", "LW"]
+
+[Sidney]
+favorites = ["CB", "RB"]
+
+[Scarlett]
+favorites = ["RW", "ST"]
+
+[Avni]
+favorites = ["RW", "RB"]
+
+[Claire]
+favorites = ["LB", "LW"]
+
+[Selma]
+favorites = ["RB", "LB"]
+
+[Sophie]
+favorites = ["LW", "CB"]
