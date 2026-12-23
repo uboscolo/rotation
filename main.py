@@ -18,10 +18,8 @@ penalty).
 import argparse
 import sys
 import tomllib
-from dataclasses import dataclass, field
 from pathlib import Path
 
-from formation import FORMATIONS, Formation
 from game import Game
 from lineup import (
     DEFAULT_CHANGE_PENALTY,
@@ -34,15 +32,9 @@ from planner import Planner
 from player import Player
 from position import Position
 from team import Team
+from service import Roster, build_team, load_favorites, pick_formation
 
 
-@dataclass
-class Roster:
-    """Game-day roster loaded from the input TOML file."""
-
-    players: list[str]
-    goalkeeper: str
-    goalkeeper_subs: list[str] = field(default_factory=list)
 
 
 def load_roster(path: str) -> Roster:
@@ -77,67 +69,6 @@ def load_roster(path: str) -> Roster:
     if missing_subs:
         raise ValueError(f"Goalkeeper subs not in players: {missing_subs}")
     return roster
-
-
-def load_favorites(path: str) -> dict[str, list[Position]]:
-    """Loads each player's favorite positions, in order of preference."""
-    with open(path, "rb") as handle:
-        data = tomllib.load(handle)
-    return {
-        name: [Position(code) for code in entry.get("favorites", [])]
-        for name, entry in data.items()
-    }
-
-
-def pick_formation(num_active_players: int) -> Formation:
-    """
-    Returns the known formation whose size matches the number of field players.
-
-    Raises:
-        ValueError: If no known formation fits.
-    """
-    num_field_players = num_active_players - 1
-    for formation in FORMATIONS.values():
-        if formation.num_players == num_field_players:
-            return formation
-    raise ValueError(
-        f"No known formation for {num_field_players} field players. "
-        f"Known formations: {list(FORMATIONS)}."
-    )
-
-
-def build_team(
-    name: str,
-    roster: Roster,
-    favorites: dict[str, list[Position]],
-    num_active_players: int,
-) -> Team:
-    """
-    Creates the team, fills it from the roster and assigns positions.
-
-    Raises:
-        ValueError: If a roster player is missing from the database.
-    """
-    missing = [
-        player_name
-        for player_name in [roster.goalkeeper, *roster.players]
-        if player_name not in favorites
-    ]
-    if missing:
-        raise ValueError(f"Players missing from the database: {missing}")
-
-    team = Team(name, num_active_players)
-    team.formation = pick_formation(num_active_players)
-
-    goalkeeper = Player(roster.goalkeeper)
-    team.add_player(goalkeeper)
-    for player_name in roster.players:
-        team.add_player(Player(player_name))
-    team.set_goalkeeper(goalkeeper)
-
-    assign_positions(team, favorites)
-    optimize_positions(team, favorites)
-    return team
 
 
 def print_game(

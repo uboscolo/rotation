@@ -29,6 +29,21 @@ No third-party package is required for normal text output.
 
 ## Usage
 
+### Streamlit interface
+
+Install the UI dependency and start the local web app:
+
+```bash
+python -m pip install -r requirements.txt
+streamlit run app.py
+```
+
+Choose a player database, goalkeeper, field players, substitute goalkeepers,
+and planning options. The UI produces the same game-plan objects and tables
+as the script.
+
+### Command-line script
+
 Run the entrypoint from the repository root:
 
 ```bash

@@ -20,15 +20,10 @@ class Planner:
     goal for several blocks. When the subs run out, the last goalkeeper
     stays in goal for the rest of the game.
 
-    Field slots are filled each period in this order of priority:
-
-    1. longest current bench streak, so nobody is benched two periods in
-       a row (when the squad size allows it);
-    2. fewest periods played, where up to one block of a player's scheduled
-       future goalkeeper periods counts as already played, so keepers do
-       not stack a full goal block on top of a full share of field time
-       while still getting some field time before going in goal;
-    3. roster order.
+     Field slots are filled each period by sitting players with the most
+     completed playing periods. Players who sat the previous period are kept
+     out of the bench selection when the squad size allows it; roster order
+     breaks ties.
 
     After each change positions are re-optimized against the players'
     favorites. Players who stay on from the previous period keep their
@@ -159,14 +154,6 @@ class Planner:
             current.position = keeper.position
             keeper.position = Position.GK
 
-    def __goalkeeper_credit(self, player: Player, index: int) -> int:
-        """
-        Scheduled future goalkeeper periods counted as already played,
-        capped at one goalkeeper block (the swap interval).
-        """
-        future = sum(1 for keeper in self.__goalkeepers[index + 1:] if keeper is player)
-        return min(future, self.__swap_interval)
-
     def __bench_streak(self, player: Player, period_number: int) -> int:
         """Consecutive periods the player has been on the bench before this one."""
         return period_number - 1 - self.__last_played[player]
@@ -177,14 +164,24 @@ class Planner:
         keeper = self.__team.goalkeeper
         num_field = self.__team.num_active_players - 1
         candidates = [player for player in self.__players if player is not keeper]
-        candidates.sort(
+        num_to_bench = max(0, len(candidates) - num_field)
+        previous_bench = (
+            set(self.__game.periods[index - 1].bench) if index > 0 else set()
+        )
+        bench_candidates = [
+            player for player in candidates if player.name not in previous_bench
+        ]
+        if len(bench_candidates) < num_to_bench:
+            bench_candidates = candidates
+        bench_candidates.sort(
             key=lambda player: (
-                -self.__bench_streak(player, period_number),
-                self.__played[player] + self.__goalkeeper_credit(player, index),
+                -self.__played[player],
+                self.__bench_streak(player, period_number),
                 self.__players.index(player),
             )
         )
-        chosen = set(candidates[:num_field])
+        benched = set(bench_candidates[:num_to_bench])
+        chosen = set(candidates) - benched
         outgoing = [
             player
             for player in self.__team.active_players
