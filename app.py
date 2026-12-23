@@ -1,5 +1,6 @@
 """Streamlit interface for the soccer rotation planner."""
 
+from html import escape
 from pathlib import Path
 import tomllib
 
@@ -116,6 +117,7 @@ if st.sidebar.button("Generate plan", type="primary", use_container_width=True):
             f"formation {plan.team.formation.name}, {plan.game.num_periods} periods"
         )
 
+        print_tables = []
         for half in plan.game.halves:
             st.subheader(f"Half {half.number}")
 
@@ -136,9 +138,11 @@ if st.sidebar.button("Generate plan", type="primary", use_container_width=True):
                     for period in half.periods
                 },
             }])
-            st.dataframe(
-                pd.concat([table, cost_row], ignore_index=True).set_index("Player"),
-                use_container_width=True,
+            half_table = pd.concat([table, cost_row], ignore_index=True).set_index("Player")
+            st.dataframe(half_table, use_container_width=True)
+            print_tables.append(
+                f"<section><h2>Half {half.number}</h2>"
+                f"{half_table.to_html()}</section>"
             )
 
         st.markdown("**Preference cost:** 0 means every field player is on their first choice.")
@@ -162,11 +166,57 @@ if st.sidebar.button("Generate plan", type="primary", use_container_width=True):
         st.subheader("Bench streak")
         st.write(f"Longest bench streak: {longest} period(s)")
 
+        warning = ""
         if longest > 1:
             names = [name for name in plan.player_names if streaks[name] == longest]
             verb = "sits" if len(names) == 1 else "sit"
-            st.warning(
+            warning = (
                 f"{', '.join(names)} {verb} out {longest} periods in a row. "
                 f"The squad is too big for {plan.team.num_active_players} active "
                 "players to keep every bench stint to one period."
             )
+            st.warning(warning)
+
+        print_played = "; ".join(
+            f"{count}: {escape(', '.join(name for name in plan.player_names if played[name] == count))}"
+            for count in period_counts
+        )
+        st.markdown(
+            """
+<style>
+.print-layout { display: none; }
+@media print {
+    @page { size: landscape; margin: 0.35in; }
+    body *:not(:has(.print-layout)):not(.print-layout):not(.print-layout *) {
+        display: none !important;
+    }
+    html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
+        height: auto !important;
+        overflow: visible !important;
+    }
+    [data-testid="stMainBlockContainer"] {
+        max-width: none !important;
+        padding: 0 !important;
+    }
+    .print-layout { display: block; color: black; font: 9pt Arial, sans-serif; }
+    .print-layout h1 { font-size: 13pt; margin: 0 0 4pt; }
+    .print-layout h2 { font-size: 11pt; margin: 0 0 3pt; }
+    .print-layout p { margin: 4pt 0; }
+    .print-halves { display: flex; gap: 12pt; align-items: flex-start; }
+    .print-halves section { flex: 1; min-width: 0; }
+    .print-halves table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .print-halves th, .print-halves td {
+        border: 1px solid black; padding: 2pt; font-size: 8pt;
+        line-height: 1.1; text-align: center; overflow-wrap: anywhere;
+    }
+    .print-halves th:first-child { text-align: left; width: 24%; }
+}
+</style>
+"""
+            f'<div class="print-layout"><h1>{escape(plan.team.name)}</h1>'
+            f'<div class="print-halves">{"".join(print_tables)}</div>'
+            f"<p>Preference cost: 0 means every field player is on their first choice.</p>"
+            f"<p>Periods played: {print_played}</p>"
+            f"<p>Longest bench streak: {longest} period(s). {escape(warning)}</p></div>",
+            unsafe_allow_html=True,
+        )

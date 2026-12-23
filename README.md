@@ -35,12 +35,16 @@ Install the UI dependency and start the local web app:
 
 ```bash
 python -m pip install -r requirements.txt
-streamlit run app.py
+bin/run_server.sh
 ```
+
+The wrapper uses `.venv` when available and accepts additional Streamlit
+options, for example `bin/run_server.sh --server.port 8502`.
 
 Choose a player database, goalkeeper, field players, substitute goalkeepers,
 and planning options. The UI produces the same game-plan objects and tables
-as the script.
+as the script. After generating a plan, use the browser's print command for a
+compact layout with both halves side by side.
 
 ### Command-line script
 

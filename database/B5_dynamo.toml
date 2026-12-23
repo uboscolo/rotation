@@ -3,47 +3,47 @@
 # One table per player, with the player's favorite positions in order of
 # preference. Position codes match the Position enum (position.py).
 
-[Piero]
-favorites = ["RM", "LM", "RW"]
-
-[Prasid]
-favorites = ["CB", "ST", "RB"]
-
-[Anderson]
-favorites = ["LW", "LB", "RW"]
-
-[Chris]
-favorites = ["RW", "RB", "LW"]
-
-[Asher]
-favorites = ["CB", "LW", "LB"]
-
-[Daniel]
-favorites = ["ST", "LM", "CB"]
-
-[Raphael]
-favorites = ["LW", "LB", "RW"]
-
-[Terrell]
-favorites = ["LM", "ST", "LB"]
-
-[Charles]
-favorites = ["RB", "CB", "LM"]
+[Isaac]
+favorites = ["LB", "RB", "LW"]
 
 [Brogan]
 favorites = ["LB", "RM", "CB"]
 
+[Asher]
+favorites = ["CB", "LW", "LB"]
+
+[Prasid]
+favorites = ["CB", "ST", "RB"]
+
+[Charles]
+favorites = ["RB", "CB", "RW"]
+
+[Piero]
+favorites = ["RM", "LM", "RW"]
+
+[Cobo]
+favorites = ["RM", "CB", "ST"]
+
+[Daniel]
+favorites = ["LM", "ST", "CB"]
+
+[Terrell]
+favorites = ["LM", "ST", "LB"]
+
+[Anderson]
+favorites = ["RW", "LB", "LW"]
+
+[Chris]
+favorites = ["RW", "RB", "LW"]
+
 [Cal]
 favorites = ["ST", "LB", "LW"]
 
-[Isaac]
-favorites = ["LB", "RB", "LW"]
+[Kaisar]
+favorites = ["ST", "RB", "RW"]
 
 [William]
 favorites = ["LW", "RB", "RW"]
 
-[Kaisar]
-favorites = ["RW", "RB", "ST"]
-
-[Cobo]
-favorites = ["ST", "CB", "RM"]
+[Raphael]
+favorites = ["LW", "LB", "RW"]
